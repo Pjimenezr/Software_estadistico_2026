@@ -44,4 +44,57 @@ map(bases, dim)
 
 # Ejercicio 3: Construccion de indicadores
 
+# Tabla 1: Cantidad de personas y hogares
+tabla1 <- map(bases, contar_personas_hogares) |>
+  list_rbind(names_to = 'Anio') |>
+  arrange(Anio)
+
+print(tabla1)
+
+
+
+# Tabla 2: Ingresos de personas ocupadas
+tabla2 <- map(bases, estadisticos_ingresos) |>
+  list_rbind(names_to = 'Anio') |>
+  arrange(Anio)
+
+print(tabla2)
+
 # Ejercicio 4: Comparacion de eficiencia
+
+# Seleccion de variables para la comparacion
+bases_comp <- map(bases, function(x) {
+  x[, .(cae_general, ing_t_p)]
+})
+
+# Ejecucion de las cuatro estrategias
+resultado1 <- estrategia1(bases_comp)
+resultado2 <- estrategia2(bases_comp)
+resultado3 <- estrategia3(bases_comp)
+resultado4 <- estrategia4(bases_comp)
+
+# Verificacion de equivalencia
+stopifnot(
+  isTRUE(all.equal(resultado1, resultado2)),
+  isTRUE(all.equal(resultado1, resultado3)),
+  isTRUE(all.equal(resultado1, resultado4))
+)
+
+print(resultado1)
+
+# Comparacion de tiempos de ejecucion
+set.seed(123)
+
+comparacion <- microbenchmark(
+  Purrr = estrategia1(bases_comp),
+  Dplyr = estrategia2(bases_comp),
+  DT_lista = estrategia3(bases_comp),
+  DT_apilado = estrategia4(bases_comp),
+  times = 20,
+  unit = "ms"
+)
+
+tabla_tiempos <- summary(comparacion, unit = "ms") |>
+  arrange(median)
+
+print(tabla_tiempos)
