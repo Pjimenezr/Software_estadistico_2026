@@ -14,13 +14,16 @@ source("functions.R")
 
 urls <- c(
   "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2022/esi_2022.csv?sfvrsn=9c939ccc_4&download=true",
+  
   "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2021/esi_2021.csv?sfvrsn=bead03fb_4&download=true",
-  # Se actualiza la URL de 2020 debido a que
-  # el enlace original del enunciado devuelve un error HTTP 404.
-  "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2020/esi-2020--personas.csv?sfvrsn=4d0d87ad_9&download=true",
+  
+  "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2020/esi-2020-personas.csv?sfvrsn=66c7160_4&download=true",
+  
   "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2019/esi-2019-personas.csv?sfvrsn=7d8832d9_4&download=true",
+  
   "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2018/esi-2018-personas.csv?sfvrsn=8a269cc6_4&download=true"
 )
+
 nombres <- map_chr(urls, extraer_nombre)
 
 print(nombres)
@@ -29,7 +32,15 @@ print(nombres)
 
 options(timeout = 600)
 
-rutas <- map_chr(urls, descargar_archivo)
+# Enlaces de respaldo sin modificar el vector original
+respaldos <- rep(list(NULL), length(urls))
+
+respaldos[[3]] <- "https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-ingresos/bbdd/csv_esi/2020/esi-2020--personas.csv?sfvrsn=4d0d87ad_9&download=true"
+
+# Descarga automatizada con respaldo
+rutas <- map2_chr(urls, respaldos, function(url, respaldo) {
+  descargar_archivo(url, url_respaldo = respaldo)
+})
 
 print(rutas)
 

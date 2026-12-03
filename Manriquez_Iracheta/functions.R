@@ -4,22 +4,53 @@
 extraer_nombre <- function(url) {
   str_extract(url, "[^/]+\\.csv")
 }
-descargar_archivo <- function(url, carpeta = "data") {
+descargar_archivo <- function(url, carpeta = "data",
+                              url_respaldo = NULL) {
   
   if (!dir.exists(carpeta)) {
     dir.create(carpeta, recursive = TRUE)
   }
   
-  nombre <- extraer_nombre(url)
-  
-  ruta <- file.path(carpeta, nombre)
-  
-  if (!file.exists(ruta)) {
-    download.file(url, destfile = ruta, mode = "wb")
+  intentar_descarga <- function(enlace) {
+    
+    nombre <- extraer_nombre(enlace)
+    ruta <- file.path(carpeta, nombre)
+    
+    if (!file.exists(ruta)) {
+      
+      temporal <- tempfile(tmpdir = carpeta)
+      on.exit(unlink(temporal), add = TRUE)
+      
+      estado <- download.file(
+        enlace,
+        destfile = temporal,
+        mode = "wb"
+      )
+      
+      if (estado != 0 || !file.rename(temporal, ruta)) {
+        stop("No se pudo guardar el archivo")
+      }
+    }
+    
+    return(ruta)
   }
   
-  return(ruta)
+  tryCatch(
+    intentar_descarga(url),
+    
+    error = function(e) {
+      
+      if (is.null(url_respaldo)) {
+        stop(e)
+      }
+      
+      message("URL original no disponible. Usando respaldo oficial.")
+      
+      intentar_descarga(url_respaldo)
+    }
+  )
 }
+
 # Ejercicio 2: Funciones de lectura
 
 leer_archivo <- function(ruta) {

@@ -1,0 +1,361 @@
+---
+title: "Análisis de la Encuesta Suplementaria de Ingresos 2018-2022"
+author: "Franchesca Manriquez y Pablo Iracheta"
+date: "Diciembre de 2026"
+output:
+  html_document:
+    theme: cosmo
+    toc: true
+    toc_float: true
+    number_sections: true
+    code_folding: show
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+invisible(capture.output(source("main.R", local = TRUE)))
+```
+
+# Introducción
+
+El presente informe tiene como objetivo analizar las bases de datos de la Encuesta Suplementaria de Ingresos (ESI), correspondientes al período 2018-2022, proporcionadas por el Instituto Nacional de Estadísticas (INE) de Chile.
+
+Mediante el lenguaje de programación R, se implementan procedimientos de descarga automatizada, lectura de archivos, construcción de indicadores estadísticos y comparación de eficiencia computacional utilizando diferentes estrategias de procesamiento de datos.
+
+# Objetivos
+
+- Automatizar la descarga y lectura de las cinco bases de datos.
+- Caracterizar la cantidad de personas y hogares por año.
+- Analizar los ingresos de la ocupación principal.
+- Comparar la eficiencia de distintas estrategias de procesamiento mediante microbenchmark.
+
+# Ejercicio 1: Descarga automatizada de datos
+
+## Extracción de nombres de archivos
+
+Para obtener los nombres de los archivos CSV se desarrolló una función denominada `extraer_nombre()`, utilizando expresiones regulares mediante el paquete `stringr`.
+
+```{r extraccion}
+extraer_nombre
+
+nombres
+```
+
+La expresión regular permite identificar el nombre del archivo con extensión CSV, independientemente de los parámetros adicionales presentes en la URL.
+
+## Función de descarga
+
+Se desarrolló una función generalizable denominada `descargar_archivo()`, encargada de crear el directorio de almacenamiento y descargar cada archivo.
+
+```{r funcion-descarga}
+descargar_archivo
+```
+
+La función verifica si el archivo existe previamente, evitando descargas innecesarias en ejecuciones posteriores.
+
+## Descarga masiva
+
+Mediante programación funcional y la función `map2_chr()` del paquete `purrr`, se automatizó la descarga de las cinco bases de datos.
+## Descarga masiva
+
+Mediante la función `map2_chr()` del paquete `purrr`, se automatizó la descarga de las cinco bases de datos, considerando tanto las URLs originales como los enlaces de respaldo cuando corresponde.
+
+```{r descarga-masiva}
+knitr::kable(
+  data.frame(
+    Archivo_original = nombres,
+    Archivo_descargado = basename(rutas),
+    Descargado = ifelse(file.exists(rutas), "Sí", "No")
+  ),
+  caption = "Verificación de las bases de datos descargadas"
+)
+```
+
+Los archivos se almacenaron en el directorio local `data/`, utilizando rutas relativas para garantizar la portabilidad del proyecto.
+
+### Manejo de errores de descarga
+
+Durante la ejecución se detectó que la URL original correspondiente al año 2020 presentaba un error HTTP 404.
+
+Para solucionar este inconveniente, se implementó un mecanismo automático de respaldo mediante `tryCatch()`, utilizando un enlace alternativo disponible en el sitio oficial del INE.
+
+El vector original de URLs se mantuvo intacto y no se realizaron descargas manuales ni modificaciones sobre las bases de datos.
+
+El mecanismo fue comprobado mediante una descarga independiente, obteniendo una base de 71.935 registros y 283 variables.
+
+# Ejercicio 2: Lectura de archivos
+
+## Función de lectura
+
+Para importar las cinco bases de datos se desarrolló una función generalizable denominada `leer_archivo()`, utilizando `fread()` del paquete `data.table`.
+
+```{r funcion-lectura}
+leer_archivo
+```
+
+Se utilizaron los argumentos `sep = "auto"` y `dec = "auto"` para detectar automáticamente el separador de campos y el separador decimal de cada archivo.
+
+Esto permite utilizar una misma función para las cinco bases de datos, sin realizar modificaciones manuales.
+
+## Carga de las bases de datos
+
+Mediante la función `map()` del paquete `purrr`, se importaron los archivos y se generó una lista de tablas, identificadas por el año correspondiente.
+
+```{r dimensiones-bases}
+dimensiones <- data.frame(
+  Anio = names(bases),
+  Registros = map_int(bases, nrow),
+  Variables = map_int(bases, ncol)
+) |>
+  arrange(Anio)
+
+knitr::kable(
+  dimensiones,
+  caption = "Dimensiones de las bases de datos ESI"
+)
+```
+
+Se observa que las bases presentan diferencias tanto en la cantidad de registros como en el número de variables. Sin embargo, todas fueron importadas correctamente mediante una misma función de lectura.
+
+# Ejercicio 3: Construcción de indicadores
+
+## Tabla 1: Personas y hogares
+
+Para determinar la cantidad de personas y hogares de cada versión de la encuesta, se desarrolló la función `contar_personas_hogares()`.
+
+Se utilizó `nrow()` para contabilizar los registros individuales y `n_distinct()` sobre la variable `id_identificacion` para identificar los hogares únicos.
+
+```{r funcion-personas-hogares}
+contar_personas_hogares
+```
+
+```{r tabla-personas-hogares}
+knitr::kable(
+  tabla1,
+  caption = "Cantidad de personas y hogares por año",
+  format.args = list(big.mark = ".", decimal.mark = ",")
+)
+```
+
+### Interpretación
+
+Durante el período analizado, el año 2018 presentó la mayor cantidad de personas registradas, mientras que 2021 presentó la mayor cantidad de hogares.
+
+Por otra parte, el año 2020 registró la menor cantidad de personas y hogares de las cinco versiones analizadas. Esta disminución corresponde al tamaño de las bases disponibles y no necesariamente representa una disminución de la población chilena.
+
+## Tabla 2: Estadísticos del ingreso del trabajo principal
+
+Para analizar los ingresos de las personas ocupadas, se seleccionaron las categorías 1, 2 y 3 de la variable `cae_general`.
+
+Posteriormente, se utilizó la variable `ing_t_p` para calcular el mínimo, máximo, media, percentil 10 y percentil 90 de los ingresos del trabajo principal.
+
+Los estadísticos fueron calculados sin utilizar factores de expansión, según lo solicitado en la evaluación.
+
+```{r funcion-ingresos}
+estadisticos_ingresos
+```
+
+```{r tabla-ingresos}
+knitr::kable(
+  tabla2,
+  digits = 2,
+  caption = "Estadísticos del ingreso del trabajo principal en pesos chilenos",
+  format.args = list(big.mark = ".", decimal.mark = ",")
+)
+```
+
+### Interpretación
+
+El ingreso promedio presentó un aumento nominal durante el período estudiado, pasando de aproximadamente $504.385 en 2018 a $615.388 en 2022, lo que representa un incremento cercano al 22%.
+
+El ingreso mínimo fue igual a cero en todos los años. Además, en 2020 el percentil 10 fue igual a cero, indicando que al menos un 10% de las personas ocupadas de la muestra registró ingresos nulos en su trabajo principal.
+
+El percentil 90 aumentó desde $1.000.000 en 2018 hasta $1.200.000 en 2022.
+
+Las diferencias entre los valores mínimos, máximos y percentiles evidencian una distribución heterogénea de los ingresos.
+
+Cabe destacar que los resultados corresponden a estadísticos muestrales sin ponderación y expresados en pesos nominales, por lo que no permiten concluir directamente que exista un aumento del poder adquisitivo.
+
+# Ejercicio 4: Comparación de eficiencia
+
+## Preparación de los datos
+
+Para realizar una comparación bajo las mismas condiciones, se seleccionaron únicamente las variables `cae_general` e `ing_t_p` de cada base de datos.
+
+```{r preparacion-datos}
+names(bases_comp)
+```
+
+Se calcularon la media, la desviación estándar y el coeficiente de variación del ingreso del trabajo principal de las personas ocupadas.
+
+El coeficiente de variación se calculó mediante la expresión:
+
+$$CV = \frac{s}{\bar{x}}\times 100$$
+
+## Estrategia 1: Lista de tablas utilizando purrr
+
+Se utilizó `map()` para recorrer individualmente las bases de datos y `list_rbind()` para reunir los resultados.
+
+```{r estrategia-uno}
+estrategia1
+```
+
+## Estrategia 2: Tablas apiladas utilizando dplyr
+
+Se utilizó `bind_rows()` para apilar las bases de datos, seguido de `group_by()` y `summarise()` para calcular los indicadores por año.
+
+```{r estrategia-dos}
+estrategia2
+```
+
+## Estrategia 3: Lista de tablas utilizando data.table
+
+Se desarrolló una función propia basada en `data.table`, aplicada sobre cada base mediante `lapply()`.
+
+```{r estrategia-tres}
+resumen_dt
+estrategia3
+```
+
+## Estrategia 4: Tablas apiladas utilizando data.table
+
+Se utilizó `rbindlist()` para apilar las bases y el argumento `by` para realizar los cálculos agrupados por año.
+
+```{r estrategia-cuatro}
+estrategia4
+```
+
+## Verificación de equivalencia
+
+Se utilizó `all.equal()` para comprobar que las cuatro estrategias entregaran resultados equivalentes.
+
+```{r equivalencia}
+all.equal(resultado1, resultado2)
+all.equal(resultado1, resultado3)
+all.equal(resultado1, resultado4)
+```
+
+```{r tabla-indicadores}
+knitr::kable(
+  resultado1,
+  digits = 2,
+  caption = "Media, desviación estándar y coeficiente de variación",
+  format.args = list(big.mark = ".", decimal.mark = ",")
+)
+```
+
+Los coeficientes de variación superan el 100% en todos los años analizados, evidenciando una elevada dispersión de los ingresos respecto de sus medias.
+
+## Comparación mediante microbenchmark
+
+Se realizaron 20 iteraciones por cada estrategia, obteniendo un total de 80 mediciones.
+
+La comparación incluye el procesamiento de los datos y el apilamiento cuando corresponde, pero excluye la descarga, lectura y selección inicial de las variables.
+
+```{r tabla-eficiencia}
+knitr::kable(
+  tabla_tiempos,
+  digits = 2,
+  caption = "Comparación de tiempos de ejecución en milisegundos"
+)
+```
+
+```{r grafico-eficiencia, echo=FALSE}
+barplot(
+  tabla_tiempos$median,
+  names.arg = tabla_tiempos$expr,
+  col = "steelblue",
+  main = "Comparación de eficiencia",
+  ylab = "Mediana del tiempo (ms)",
+  cex.names = 0.85
+)
+```
+
+## Respuestas a las preguntas
+
+```{r resumen-tiempos, include=FALSE}
+medianas <- setNames(
+  tabla_tiempos$median,
+  as.character(tabla_tiempos$expr)
+)
+
+ganadora <- as.character(tabla_tiempos$expr[1])
+```
+
+### ¿Cuál estrategia es más eficiente y por qué?
+
+En la presente ejecución, la estrategia más eficiente fue `r ganadora`, con una mediana de `r round(min(medianas), 2)` milisegundos.
+
+Se utilizó la mediana como criterio de comparación debido a que es menos sensible a tiempos de ejecución excepcionalmente elevados.
+
+Las diferencias observadas pueden relacionarse con la forma en que cada estrategia recorre, apila, filtra y agrupa las bases de datos.
+
+### ¿Existen diferencias relevantes entre dplyr y data.table?
+
+La estrategia de tablas apiladas mediante dplyr presentó una mediana de `r round(medianas["Dplyr"], 2)` milisegundos, mientras que data.table apilado presentó una mediana de `r round(medianas["DT_apilado"], 2)` milisegundos.
+
+Data.table dispone de funciones especializadas para el procesamiento eficiente de datos, mientras que dplyr ofrece una sintaxis clara y organizada.
+
+Sin embargo, el rendimiento depende de las operaciones realizadas, las características de los datos y las condiciones de ejecución.
+
+### ¿Utilizar map o apilar las tablas genera diferencias notorias en los tiempos de ejecución?
+
+La estrategia mediante purrr obtuvo una mediana de `r round(medianas["Purrr"], 2)` milisegundos.
+
+Trabajar con listas permite procesar cada base individualmente y reunir posteriormente los resultados, evitando la construcción de una tabla apilada de gran tamaño.
+
+En data.table, la estrategia con listas obtuvo una mediana de `r round(medianas["DT_lista"], 2)` milisegundos, mientras que la estrategia apilada obtuvo `r round(medianas["DT_apilado"], 2)` milisegundos.
+
+Por lo tanto, la conveniencia de utilizar listas o tablas apiladas depende de la herramienta y de las condiciones del procesamiento.
+
+La comparación entre purrr y dplyr no permite atribuir las diferencias exclusivamente al apilamiento, debido a que también se utilizan herramientas diferentes.
+
+En términos cuantitativos, el tiempo mediano de dplyr apilado equivale a `r round(medianas["Dplyr"]/medianas["DT_apilado"], 2)` veces el tiempo mediano de data.table apilado.
+
+Por otra parte, purrr permite procesar las bases individualmente sin construir una tabla de gran tamaño, lo que puede reducir el costo computacional asociado al apilamiento.
+
+Estas diferencias corresponden a las implementaciones evaluadas y no permiten establecer una superioridad universal de un paquete sobre otro.
+
+## Limitaciones de la comparación
+
+Durante las pruebas realizadas por ambos integrantes se observaron diferencias en los tiempos de ejecución. En el computador de Pablo, data.table apilado presentó el mejor rendimiento, mientras que en una ejecución realizada en el computador de Franchesca, purrr obtuvo la menor mediana.
+
+Esto demuestra que los resultados de eficiencia dependen del equipo y de las condiciones de ejecución.
+
+Adicionalmente, durante las pruebas en macOS se presentó una advertencia de microbenchmark relacionada con la precisión de las mediciones temporales.
+
+La comparación realizada considera tiempos de ejecución y no consumo de memoria.
+
+# Conclusiones
+
+El desarrollo del proyecto permitió automatizar la descarga, lectura y procesamiento de las bases de datos de la Encuesta Suplementaria de Ingresos correspondientes al período 2018-2022.
+
+Los resultados estadísticos evidenciaron un aumento nominal del ingreso promedio del trabajo principal durante el período analizado, junto con una elevada variabilidad de los ingresos de las personas ocupadas.
+
+Las cuatro estrategias de procesamiento entregaron resultados equivalentes, comprobando que es posible obtener los mismos indicadores estadísticos mediante diferentes herramientas y estructuras de datos.
+
+En la presente ejecución, la estrategia más eficiente fue `r ganadora`. La estrategia más lenta tardó aproximadamente `r round(max(medianas)/min(medianas), 2)` veces lo que tardó la más rápida, considerando las medianas de los tiempos.
+
+Sin embargo, las pruebas realizadas en distintos computadores evidenciaron que no existe una estrategia universalmente superior para este análisis.
+
+Finalmente, el uso de funciones reutilizables, programación funcional, rutas relativas y control de versiones mediante Git y GitHub permitió desarrollar un proyecto colaborativo y reproducible.
+
+# Referencias
+
+- Instituto Nacional de Estadísticas de Chile (INE). Encuesta Suplementaria de Ingresos (ESI), bases de datos y documentación, período 2018-2022. https://www.ine.gob.cl/
+- Jiménez Rodríguez, P. (2026). Material de clases de Manejo de Software Estadístico, Unidad 3. Universidad Católica del Maule.
+- Documentación de los paquetes de R: `stringr`, `purrr`, `dplyr`, `data.table` y `microbenchmark`.
+
+# Información de la sesión
+
+La siguiente información permite identificar el entorno computacional utilizado para generar los resultados.
+
+```{r informacion-sesion, echo=FALSE}
+sessionInfo()
+```
+
