@@ -41,6 +41,7 @@ descargar_archivo <- function(url, directorio = "data") {
   return(ruta)
 }
 
+# Función para consultar el catálogo del INE
 consultar_catalogo_esi <- function(accion, carpeta) {
 
   portal <- paste0(
@@ -71,6 +72,7 @@ consultar_catalogo_esi <- function(accion, carpeta) {
   jsonlite::fromJSON(rawToChar(respuesta$content))
 }
 
+# Función para buscar el enlace actualizado del CSV de ESI
 buscar_csv_esi <- function(anio) {
 
   categoria_csv <- "52c9311a-8710-448f-95a3-857e1d7db139"
