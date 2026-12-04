@@ -21,3 +21,9 @@ urls <- c(
 
 nombres <- map_chr(urls, obtener_nombre_archivo)
 walk2(urls, nombres, \(u, n) descargar_base(u, n, carpeta = "data"))
+
+rutas <- file.path("data", nombres)
+rutas_ok <- rutas[file.exists(rutas)]
+bases <- map(rutas_ok, leer_base)
+names(bases) <- str_extract(basename(rutas_ok), "20\\d{2}")
+
