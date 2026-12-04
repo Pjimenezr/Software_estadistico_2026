@@ -103,3 +103,110 @@ buscar_csv_esi <- function(anio) {
 
   return(enlace)
 }
+
+leer_archivo <- function(archivo) {
+
+  datos <- fread(
+    archivo,
+    sep = "auto",
+    dec = "auto",
+    header = TRUE,
+    na.strings = c("", "NA"),
+    colClasses = list(character = "id_identificacion")
+  )
+
+  return(datos)
+}
+
+resumen_personas_hogares <- function(datos) {
+
+  datos[, .(
+    personas = .N,
+    hogares = uniqueN(id_identificacion, na.rm = TRUE)
+  )]
+}
+
+resumen_ingresos <- function(datos) {
+
+  ingresos <- datos[ocup_ref == 1, ing_t_p]
+
+  data.table(
+    minimo = min(ingresos, na.rm = TRUE),
+    maximo = max(ingresos, na.rm = TRUE),
+    media = mean(ingresos, na.rm = TRUE),
+    p10 = quantile(ingresos, 0.10, na.rm = TRUE),
+    p90 = quantile(ingresos, 0.90, na.rm = TRUE)
+  )
+}
+
+# Ejercicio 4: Estrategia 1 - Purrr
+
+estadisticos_purrr <- function(bases) {
+
+  map_dfr(bases, function(datos) {
+
+    ingresos <- datos[ocup_ref == 1, ing_t_p]
+
+    media <- mean(ingresos, na.rm = TRUE)
+    desviacion <- sd(ingresos, na.rm = TRUE)
+
+    data.frame(
+      media = media,
+      desviacion = desviacion,
+      cv = desviacion / media * 100
+    )
+
+  }, .id = "version")
+}
+
+# Ejercicio 4: Estrategia 2 - dplyr
+
+estadisticos_dplyr <- function(datos) {
+
+  datos %>%
+    dplyr::filter(ocup_ref == 1) %>%
+    dplyr::group_by(version) %>%
+    dplyr::summarise(
+      media = mean(ing_t_p, na.rm = TRUE),
+      desviacion = sd(ing_t_p, na.rm = TRUE),
+      cv = desviacion / media * 100,
+      .groups = "drop"
+    )
+}
+
+# Ejercicio 4: Estrategia 3 - data.table sobre lista
+
+estadisticos_dt_lista <- function(bases) {
+
+  resultados <- vector("list", length(bases))
+
+  for (i in seq_along(bases)) {
+
+    resultados[[i]] <- bases[[i]][ocup_ref == 1, .(
+      version = names(bases)[i],
+      media = mean(ing_t_p, na.rm = TRUE),
+      desviacion = sd(ing_t_p, na.rm = TRUE)
+    )]
+
+  }
+
+  tabla <- rbindlist(resultados)
+
+  tabla[, cv := desviacion / media * 100]
+
+  return(tabla)
+}
+
+# Ejercicio 4: Estrategia 4 - data.table consolidado
+
+estadisticos_dt_consolidado <- function(datos) {
+
+  tabla <- datos[ocup_ref == 1, .(
+    media = mean(ing_t_p, na.rm = TRUE),
+    desviacion = sd(ing_t_p, na.rm = TRUE)
+  ), by = version]
+
+  tabla[, cv := desviacion / media * 100]
+
+  return(tabla)
+}

@@ -43,3 +43,69 @@ print(rutas)
 list.files("data")
 
 file.exists(rutas)
+
+# Ejercicio 2: Lectura masiva de archivos
+
+bases <- map(rutas, leer_archivo)
+
+names(bases) <- str_extract(rutas, "[0-9]{4}")
+
+# Ejercicio 3.1: Personas y hogares
+
+tabla1 <- map(bases, resumen_personas_hogares)
+
+tabla1 <- bind_rows(tabla1, .id = "version")
+
+print(tabla1)
+
+# Ejercicio 3.2: Estadisticos de ingresos
+
+resumen_ingresos <- function(datos) {
+
+  ingresos <- datos[ocup_ref == 1, ing_t_p]
+
+  data.table(
+    minimo = min(ingresos, na.rm = TRUE),
+    maximo = max(ingresos, na.rm = TRUE),
+    media = mean(ingresos, na.rm = TRUE),
+    p10 = quantile(ingresos, 0.10, na.rm = TRUE),
+    p90 = quantile(ingresos, 0.90, na.rm = TRUE)
+  )
+}
+
+# Ejercicio 4: Estrategia 1 - Purrr
+
+resultado_purrr <- estadisticos_purrr(bases)
+
+print(resultado_purrr)
+
+# Ejercicio 4: Consolidacion de bases
+
+base_consolidada <- map(bases, function(x) {
+  x[, .(ocup_ref, ing_t_p)]
+})
+
+base_consolidada <- bind_rows(
+  base_consolidada,
+  .id = "version"
+)
+
+# Ejercicio 4: Estrategía 2
+
+resultado_dplyr <- estadisticos_dplyr(base_consolidada)
+
+print(resultado_dplyr)
+
+# Ejercicio 4: Estrategia 3
+
+resultado_dt_lista <- estadisticos_dt_lista(bases)
+
+print(resultado_dt_lista)
+
+# Ejercicio 4: Estrategia 4
+
+resultado_dt_consolidado <- estadisticos_dt_consolidado(
+  base_consolidada
+)
+
+print(resultado_dt_consolidado)
