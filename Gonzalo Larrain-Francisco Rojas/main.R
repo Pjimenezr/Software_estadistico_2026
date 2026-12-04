@@ -43,3 +43,7 @@ print(rutas)
 list.files("data")
 
 file.exists(rutas)
+
+bases <- map(rutas, leer_archivo)
+
+names(bases) <- str_extract(rutas, "[0-9]{4}")

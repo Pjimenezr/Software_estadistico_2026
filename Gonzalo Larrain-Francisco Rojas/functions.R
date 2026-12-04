@@ -103,3 +103,17 @@ buscar_csv_esi <- function(anio) {
 
   return(enlace)
 }
+
+leer_archivo <- function(archivo) {
+
+  datos <- fread(
+    archivo,
+    sep = "auto",
+    dec = "auto",
+    header = TRUE,
+    na.strings = c("", "NA"),
+    colClasses = list(character = "id_identificacion")
+  )
+
+  return(datos)
+}
