@@ -117,3 +117,24 @@ leer_archivo <- function(archivo) {
 
   return(datos)
 }
+
+resumen_personas_hogares <- function(datos) {
+
+  datos[, .(
+    personas = .N,
+    hogares = uniqueN(id_identificacion, na.rm = TRUE)
+  )]
+}
+
+resumen_ingresos <- function(datos) {
+
+  ingresos <- datos[ocup_ref == 1, ing_t_p]
+
+  data.table(
+    minimo = min(ingresos, na.rm = TRUE),
+    maximo = max(ingresos, na.rm = TRUE),
+    media = mean(ingresos, na.rm = TRUE),
+    p10 = quantile(ingresos, 0.10, na.rm = TRUE),
+    p90 = quantile(ingresos, 0.90, na.rm = TRUE)
+  )
+}
