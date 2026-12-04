@@ -2,10 +2,11 @@
 # Encuesta Suplementaria de Ingresos 2018-2022
 
 # Paquetes necesarios
+# Paquetes necesarios
+
 library(stringr)
 library(purrr)
 library(dplyr)
-library(readr)
 library(data.table)
 library(microbenchmark)
 library(curl)
@@ -60,18 +61,11 @@ print(tabla1)
 
 # Ejercicio 3.2: Estadisticos de ingresos
 
-resumen_ingresos <- function(datos) {
+tabla2 <- map(bases, resumen_ingresos)
 
-  ingresos <- datos[ocup_ref == 1, ing_t_p]
+tabla2 <- bind_rows(tabla2, .id = "version")
 
-  data.table(
-    minimo = min(ingresos, na.rm = TRUE),
-    maximo = max(ingresos, na.rm = TRUE),
-    media = mean(ingresos, na.rm = TRUE),
-    p10 = quantile(ingresos, 0.10, na.rm = TRUE),
-    p90 = quantile(ingresos, 0.90, na.rm = TRUE)
-  )
-}
+print(tabla2)
 
 # Ejercicio 4: Estrategia 1 - Purrr
 
@@ -81,14 +75,7 @@ print(resultado_purrr)
 
 # Ejercicio 4: Consolidacion de bases
 
-base_consolidada <- map(bases, function(x) {
-  x[, .(ocup_ref, ing_t_p)]
-})
-
-base_consolidada <- bind_rows(
-  base_consolidada,
-  .id = "version"
-)
+base_consolidada <- consolidar_bases(bases)
 
 # Ejercicio 4: Estrategía 2
 
@@ -109,3 +96,64 @@ resultado_dt_consolidado <- estadisticos_dt_consolidado(
 )
 
 print(resultado_dt_consolidado)
+
+# Verificacion de equivalencia
+
+referencia <- estandarizar_resultado(resultado_purrr)
+
+print(all.equal(
+  referencia,
+  estandarizar_resultado(resultado_dplyr)
+))
+
+print(all.equal(
+  referencia,
+  estandarizar_resultado(resultado_dt_lista)
+))
+
+print(all.equal(
+  referencia,
+  estandarizar_resultado(resultado_dt_consolidado)
+))
+
+# Comparacion de tiempos de ejecucion
+
+comparacion <- microbenchmark(
+
+  purrr = estadisticos_purrr(bases),
+
+  dplyr = estadisticos_dplyr(base_consolidada),
+
+  dt_lista = estadisticos_dt_lista(bases),
+
+  dt_consolidado = estadisticos_dt_consolidado(
+    base_consolidada
+  ),
+
+  times = 20L,
+  unit = "ms"
+)
+
+print(comparacion)
+
+# Comparacion incluyendo el costo de consolidacion
+
+comparacion_completa <- microbenchmark(
+
+  purrr = estadisticos_purrr(bases),
+
+  dplyr = estadisticos_dplyr(
+    consolidar_bases(bases)
+  ),
+
+  dt_lista = estadisticos_dt_lista(bases),
+
+  dt_consolidado = estadisticos_dt_consolidado(
+    consolidar_bases(bases)
+  ),
+
+  times = 20L,
+  unit = "ms"
+)
+
+print(comparacion_completa)

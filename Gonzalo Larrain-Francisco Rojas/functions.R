@@ -126,6 +126,8 @@ resumen_personas_hogares <- function(datos) {
   )]
 }
 
+# Ejercicio 3: Estadisticos descriptivos de ingresos
+
 resumen_ingresos <- function(datos) {
 
   ingresos <- datos[ocup_ref == 1, ing_t_p]
@@ -210,3 +212,28 @@ estadisticos_dt_consolidado <- function(datos) {
 
   return(tabla)
 }
+
+# Funcion para estandarizar los resultados
+
+estandarizar_resultado <- function(tabla) {
+
+  tabla <- as.data.frame(tabla)
+
+  tabla <- tabla[order(tabla$version), ]
+
+  rownames(tabla) <- NULL
+
+  return(tabla)
+}
+
+# Funcion para consolidar las bases
+
+consolidar_bases <- function(bases) {
+
+  seleccion <- map(bases, function(x) {
+    x[, .(ocup_ref, ing_t_p)]
+  })
+
+  bind_rows(seleccion, .id = "version")
+}
+
