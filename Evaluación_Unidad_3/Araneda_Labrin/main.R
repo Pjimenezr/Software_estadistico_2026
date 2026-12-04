@@ -27,3 +27,9 @@ rutas_ok <- rutas[file.exists(rutas)]
 bases <- map(rutas_ok, leer_base)
 names(bases) <- str_extract(basename(rutas_ok), "20\\d{2}")
 
+tabla_1 <- resumir_personas_hogares(bases)
+tabla_2 <- resumir_ingreso_principal(bases)
+
+print(tabla_1)
+print(tabla_2)
+
