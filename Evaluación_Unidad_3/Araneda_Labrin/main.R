@@ -69,3 +69,4 @@ saveRDS(
   ),
   file = file.path("outputs", "resultados.rds")
 )
+

@@ -1,0 +1,65 @@
+---
+title: "Ejercicios 3 y 4"
+author: "Joaquín Araneda y Cristobal Labrin"
+date: "2026-12-04"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(stringr)
+library(purrr)
+library(dplyr)
+library(tibble)
+library(data.table)
+library(microbenchmark)
+
+source("../functions.R")
+ruta_rds <- if (file.exists("outputs/resultados.rds")) {
+  "outputs/resultados.rds"
+} else if (file.exists("../outputs/resultados.rds")) {
+  "../outputs/resultados.rds"
+} else {
+  stop("No se encuentra resultados.rds. Asegúrate de haber corrido main.R primero.")
+}
+
+res <- readRDS(ruta_rds)
+```
+
+## Ejercicio 3: Interpretación de tablas resumen
+
+- **Personas y hogares (`tabla_1`):** Permite comparar el volumen de registros de personas y el número de hogares únicos identificados en cada versión disponible de la encuesta
+```{r}
+res$tabla_1
+```
+
+.
+- **Ingreso del trabajo principal de ocupados (`tabla_2`):** Resume la distribución del ingreso laboral principal (`minimo`, `maximo`, `media`, `p10` y `p90`) considerando únicamente a las personas ocupadas y sin aplicar factores de expansión, lo que muestra tanto el nivel central/dispersión como la asimetría entre los tramos bajos (`p10`) y altos (`p90`).
+```{r}
+res$tabla_2
+```
+
+## Ejercicio 4: Comparación de estrategias y eficiencia
+
+A continuación se presentan los resultados obtenidos (media, desviación estándar y coeficiente de variación del ingreso del trabajo principal de ocupados por versión de encuesta) mediante las cuatro estrategias implementadas:
+
+```{r}
+knitr::kable(res$r1, caption = "Estrategia 1")
+knitr::kable(res$r2, caption = "Estrategia 2")
+knitr::kable(res$r3, caption = "Estrategia 3")
+knitr::kable(res$r4, caption = "Estrategia 4")
+```
+
+### ¿Cuál estrategia es la más eficiente y por qué?
+
+```{r}
+res$tiempos
+```
+
+La estrategia más eficiente es la **Estrategia 4 (tablas apiladas utilizando `data.table`)**. Como se observa en la tabla de tiempos de ejecución (`microbenchmark`), `data.table` ejecuta las agrupaciones (`by = version_encuesta`) y los cálculos directamente sobre una estructura consolidada con su motor optimizado, evitando sobrecarga de iteraciones repetidas y reduciendo copias intermedias.
+
+### 1. ¿Existen diferencias relevantes entre `dplyr` y `data.table`?
+Sí. Ambas entregan los mismos valores estadísticos (media, desviación estándar y coeficiente de variación) por versión de encuesta, pero `data.table` es más rápido y eficiente en memoria al agrupar y resumir en una sola expresión, mientras que `dplyr` ofrece una sintaxis muy legible y habitual en flujos del *tidyverse*.
+
+### 2. ¿Utilizar `map` o apilar las tablas genera diferencias notorias en los tiempos de ejecución?
+Sí. Iterar con funciones tipo `map()` / `imap()` sobre una lista aplica la operación por separado en cada elemento de la lista, añadiendo sobrecarga por iteración, mientras que trabajar sobre una tabla apilada permite agrupar directamente por versión de encuesta. Además, aunque la programación funcional con `purrr` hace el código claro y modular, no implica por sí sola mayor velocidad que un motor optimizado como `data.table`.
