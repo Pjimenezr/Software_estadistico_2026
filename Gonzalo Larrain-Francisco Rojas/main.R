@@ -73,3 +73,39 @@ resumen_ingresos <- function(datos) {
   )
 }
 
+# Ejercicio 4: Estrategia 1 - Purrr
+
+resultado_purrr <- estadisticos_purrr(bases)
+
+print(resultado_purrr)
+
+# Ejercicio 4: Consolidacion de bases
+
+base_consolidada <- map(bases, function(x) {
+  x[, .(ocup_ref, ing_t_p)]
+})
+
+base_consolidada <- bind_rows(
+  base_consolidada,
+  .id = "version"
+)
+
+# Ejercicio 4: Estrategía 2
+
+resultado_dplyr <- estadisticos_dplyr(base_consolidada)
+
+print(resultado_dplyr)
+
+# Ejercicio 4: Estrategia 3
+
+resultado_dt_lista <- estadisticos_dt_lista(bases)
+
+print(resultado_dt_lista)
+
+# Ejercicio 4: Estrategia 4
+
+resultado_dt_consolidado <- estadisticos_dt_consolidado(
+  base_consolidada
+)
+
+print(resultado_dt_consolidado)
