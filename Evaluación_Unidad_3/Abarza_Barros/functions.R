@@ -35,3 +35,20 @@ descargar_archivo <- function(url, directorio ="data") {
   
   return(ruta)
 }
+
+
+# Ejercicio 2 (Ítem 4.1): Función generalizable de lectura
+
+leer_base_esi <- function(ruta_archivo) {
+  # fread detecta automáticamente el delimitador (, o ;), encoding y tipos de datos
+  df <- data.table::fread(ruta_archivo, data.table = FALSE)
+  
+  # Estandarizamos nombres de columnas a minúsculas para evitar errores entre años
+  names(df) <- tolower(names(df))
+  
+  # Extraemos el año desde el nombre del archivo usando expresiones regulares
+  anio <- stringr::str_extract(basename(ruta_archivo), "20\\d{2}")
+  df$version_esi <- as.integer(anio)
+  
+  return(df)
+}
