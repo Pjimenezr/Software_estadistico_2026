@@ -1,0 +1,435 @@
+---
+title: "Análisis de la Encuesta Suplementaria de Ingresos 2018-2022"
+subtitle: "Evaluación Final - Manejo de Software Estadístico"
+author:
+  - "Gonzalo Larrain"
+  - "Francisco Rojas"
+date: "4 de diciembre de 2026"
+lang: es
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  fig.width = 8,
+  fig.height = 5
+)
+
+source("main.R", local = TRUE)
+```
+
+# Introducción
+
+El presente trabajo tiene como objetivo automatizar la descarga,
+lectura y procesamiento de las bases de datos de la Encuesta
+Suplementaria de Ingresos (ESI) del Instituto Nacional de
+Estadísticas (INE), correspondientes al período 2018-2022.
+
+Además, se construyen indicadores estadísticos y se compara
+la eficiencia computacional de cuatro estrategias de
+procesamiento mediante herramientas de programación en R.
+
+# Descarga y lectura de datos
+
+## Descarga automatizada
+
+La extracción de los nombres de los archivos se realizó
+mediante expresiones regulares utilizando `stringr`.
+
+Posteriormente, se desarrolló una función generalizable
+para descargar las bases de datos, utilizando `map_chr()`
+del paquete `purrr` para automatizar el procedimiento.
+
+Debido a que el enlace correspondiente al año 2020 no
+se encontraba disponible, se implementó una función
+que permite recuperar automáticamente el enlace actualizado
+desde el catálogo del INE, utilizando los paquetes
+`curl` y `jsonlite`, sin modificar el vector original
+de URLs.
+
+Los archivos fueron almacenados en el directorio local
+`data/`, creado automáticamente durante la ejecución
+del programa.
+
+## Lectura de las bases de datos
+
+Las cinco bases fueron importadas mediante una función
+propia basada en `fread()` del paquete `data.table`,
+permitiendo reconocer automáticamente las características
+de cada archivo.
+
+Mediante la función `map()` se almacenaron las bases
+en una lista de tablas identificadas por año.
+
+# Construcción de indicadores
+
+## Número de personas y hogares
+
+Para determinar la cantidad de personas se contabilizó
+el número de registros de cada base. La cantidad de
+hogares se obtuvo contabilizando los valores únicos
+de la variable `id_identificacion`.
+
+```{r tabla-personas-hogares}
+knitr::kable(
+  tabla1[order(version)],
+  col.names = c("Año", "Personas", "Hogares"),
+  caption = "Tabla 1. Número de personas y hogares.",
+  format.args = list(
+    big.mark = ".",
+    decimal.mark = ","
+  )
+)
+```
+
+El año 2020 presenta la menor cantidad de personas
+y hogares registrados, con 71.935 y 24.577,
+respectivamente.
+
+Por otra parte, 2018 presenta la mayor cantidad
+de personas y 2021 la mayor cantidad de hogares.
+
+Estas diferencias corresponden al tamaño de las
+bases analizadas y no necesariamente representan
+cambios en el tamaño de la población chilena.
+
+## Estadísticos de ingresos del trabajo principal
+
+Para el cálculo de los estadísticos se utilizó la
+variable `ing_t_p`, correspondiente al ingreso del
+trabajo principal, considerando los ocupados de
+referencia identificados mediante `ocup_ref == 1`.
+
+Los cálculos se realizaron sin factores de expansión,
+excluyendo los valores faltantes y conservando los
+ingresos iguales a cero y los valores extremos.
+
+```{r tabla-ingresos}
+knitr::kable(
+  tabla2[order(version)],
+  col.names = c(
+    "Año", "Mínimo", "Máximo",
+    "Media", "Percentil 10", "Percentil 90"
+  ),
+  digits = 0,
+  caption = "Tabla 2. Estadísticos de ingresos en pesos chilenos.",
+  format.args = list(
+    big.mark = ".",
+    decimal.mark = ","
+  )
+)
+```
+
+El ingreso promedio aumentó nominalmente durante
+el período analizado, pasando de $534.929 en 2018
+a $650.711 en 2022, lo que representa un incremento
+aproximado del 21,64 %.
+
+En todos los años se observaron ingresos mínimos
+iguales a cero, mientras que el mayor ingreso
+individual se registró en 2022, alcanzando
+los $50.000.000.
+
+La amplia diferencia entre los percentiles 10 y 90
+evidencia una considerable dispersión de los ingresos.
+En 2022, aproximadamente el 10 % de los ingresos
+observados fue igual o inferior a $148.554, mientras
+que el 10 % superior presentó ingresos iguales
+o superiores a $1.237.952.
+
+Los resultados corresponden a ingresos nominales
+y no consideran ajustes por inflación ni factores
+de expansión.
+
+# Comparación de eficiencia
+
+## Estrategias implementadas
+
+Se implementaron cuatro estrategias para calcular
+la media, desviación estándar y coeficiente de
+variación de los ingresos del trabajo principal.
+
+| Estrategia | Descripción |
+|:-----------|:------------|
+| purrr | Procesamiento de una lista de tablas mediante `map_dfr()`. |
+| dplyr | Procesamiento de tablas apiladas mediante `filter()`, `group_by()` y `summarise()`. |
+| data.table lista | Función propia que recorre la lista mediante un ciclo `for` y utiliza `data.table`. |
+| data.table consolidado | Procesamiento de tablas apiladas utilizando la agrupación mediante `by`. |
+
+El coeficiente de variación se calculó mediante:
+
+$$
+CV=\frac{s}{\bar{x}}\times 100
+$$
+
+Donde $s$ corresponde a la desviación estándar
+muestral y $\bar{x}$ a la media aritmética.
+
+## Resultados estadísticos
+
+```{r tabla-estadisticos}
+knitr::kable(
+  estandarizar_resultado(resultado_purrr),
+  col.names = c(
+    "Año",
+    "Media (CLP)",
+    "Desviación estándar (CLP)",
+    "CV (%)"
+  ),
+  digits = c(0, 0, 0, 2),
+  caption = "Tabla 3. Media, desviación estándar y coeficiente de variación.",
+  format.args = list(
+    big.mark = ".",
+    decimal.mark = ","
+  )
+)
+```
+
+Los coeficientes de variación superan el 100 %
+en todos los años analizados, indicando que la
+desviación estándar es superior a la media.
+
+El año 2020 presenta la menor dispersión relativa,
+con un coeficiente de variación del 113,84 %,
+mientras que 2022 presenta la mayor, con un
+125,26 %.
+
+## Verificación de equivalencia
+
+Se utilizó la función `all.equal()` para verificar
+que las cuatro estrategias entregaran resultados
+numéricamente equivalentes.
+
+```{r equivalencia}
+equivalencia <- c(
+  isTRUE(all.equal(
+    referencia,
+    estandarizar_resultado(resultado_dplyr)
+  )),
+  isTRUE(all.equal(
+    referencia,
+    estandarizar_resultado(resultado_dt_lista)
+  )),
+  isTRUE(all.equal(
+    referencia,
+    estandarizar_resultado(resultado_dt_consolidado)
+  ))
+)
+
+stopifnot(all(equivalencia))
+```
+
+Las tres comparaciones resultaron verdaderas,
+confirmando la equivalencia numérica de las
+cuatro estrategias dentro de la tolerancia
+utilizada por `all.equal()`.
+
+## Tiempos de ejecución
+
+La comparación de eficiencia se realizó mediante
+el paquete `microbenchmark`, considerando
+20 iteraciones por estrategia.
+
+Se realizaron dos evaluaciones: una utilizando
+las estructuras de datos previamente preparadas
+y otra incorporando el costo de consolidar las
+bases.
+
+Se utilizó la mediana como medida principal de
+comparación, debido a su menor sensibilidad
+frente a tiempos de ejecución extremos.
+
+```{r tabla-tiempos}
+tiempos <- summary(
+  comparacion,
+  unit = "ms"
+)
+
+tiempos_completos <- summary(
+  comparacion_completa,
+  unit = "ms"
+)
+
+orden <- c(
+  "purrr",
+  "dplyr",
+  "dt_lista",
+  "dt_consolidado"
+)
+
+tiempos <- tiempos[
+  match(orden, as.character(tiempos$expr)), 
+]
+
+tiempos_completos <- tiempos_completos[
+  match(orden, as.character(tiempos_completos$expr)), 
+]
+
+tabla_tiempos <- data.frame(
+  estrategia = c(
+    "purrr",
+    "dplyr",
+    "data.table lista",
+    "data.table consolidado"
+  ),
+  sin_consolidacion = tiempos$median,
+  con_consolidacion = tiempos_completos$median
+)
+
+knitr::kable(
+  tabla_tiempos,
+  col.names = c(
+    "Estrategia",
+    "Sin consolidación (ms)",
+    "Con consolidación (ms)"
+  ),
+  digits = 3,
+  caption = "Tabla 4. Medianas de los tiempos de ejecución.",
+  format.args = list(decimal.mark = ",")
+)
+```
+
+```{r grafico-tiempos, fig.cap="Figura 1. Comparación de los tiempos de ejecución."}
+barplot(
+  rbind(
+    tabla_tiempos$sin_consolidacion,
+    tabla_tiempos$con_consolidacion
+  ),
+  beside = TRUE,
+  names.arg = c(
+    "purrr",
+    "dplyr",
+    "DT lista",
+    "DT consolidado"
+  ),
+  col = c("#2874A6", "#17A589"),
+  ylim = c(
+    0,
+    max(
+      tabla_tiempos$sin_consolidacion,
+      tabla_tiempos$con_consolidacion
+    ) * 1.3
+  ),
+  xlab = "Estrategia",
+  ylab = "Mediana del tiempo (ms)",
+  legend.text = c(
+    "Sin consolidación",
+    "Con consolidación"
+  ),
+  args.legend = list(
+    x = "topleft",
+    bty = "n",
+    cex = 0.8
+  )
+)
+```
+
+# Respuestas a las preguntas
+
+## ¿Cuál estrategia es más eficiente y por qué?
+
+```{r estrategia-eficiente}
+mejor <- tabla_tiempos[
+  which.min(tabla_tiempos$sin_consolidacion), 
+]
+
+mejor_completa <- tabla_tiempos[
+  which.min(tabla_tiempos$con_consolidacion), 
+]
+```
+
+Sin considerar el costo de consolidación, la estrategia
+más eficiente fue `r mejor$estrategia`, con una mediana
+de `r round(mejor$sin_consolidacion, 3)` milisegundos.
+
+Al incorporar el costo de consolidación, la estrategia
+más eficiente fue `r mejor_completa$estrategia`, con
+una mediana de `r round(mejor_completa$con_consolidacion, 3)`
+milisegundos.
+
+El procesamiento directo sobre listas evita la
+construcción de una base consolidada, lo que permite
+reducir las operaciones necesarias cuando los cálculos
+se realizan independientemente para cada año.
+
+## ¿Existen diferencias relevantes entre dplyr y data.table?
+
+Sin considerar el costo de consolidación, `dplyr`
+presentó una mediana de
+`r round(tabla_tiempos$sin_consolidacion[2], 3)` ms,
+mientras que `data.table` sobre datos consolidados
+presentó una mediana de
+`r round(tabla_tiempos$sin_consolidacion[4], 3)` ms.
+
+Al incorporar la consolidación, los tiempos fueron
+de `r round(tabla_tiempos$con_consolidacion[2], 3)` ms
+y `r round(tabla_tiempos$con_consolidacion[4], 3)` ms,
+respectivamente.
+
+Las diferencias observadas dependen de las operaciones
+realizadas y de las estructuras de datos utilizadas.
+Por lo tanto, estos resultados no permiten establecer
+una superioridad general de un paquete sobre otro.
+
+## ¿Utilizar map o apilar las tablas genera diferencias notorias en los tiempos de ejecución?
+
+La estrategia basada en `purrr` presentó una mediana
+de `r round(tabla_tiempos$con_consolidacion[1], 3)` ms,
+mientras que la estrategia basada en `dplyr`, incluyendo
+el apilamiento de las tablas, presentó una mediana de
+`r round(tabla_tiempos$con_consolidacion[2], 3)` ms.
+
+```{r diferencia-tiempos}
+reduccion <- (
+  1 - tabla_tiempos$con_consolidacion[1] /
+      tabla_tiempos$con_consolidacion[2]
+) * 100
+```
+
+`r if (reduccion >= 0) paste0("La estrategia basada en purrr presentó una reducción del tiempo de ejecución del ", round(reduccion, 2), " % respecto de dplyr incluyendo la consolidación.") else paste0("La estrategia basada en purrr presentó un tiempo de ejecución un ", round(abs(reduccion), 2), " % superior al de dplyr incluyendo la consolidación.")`
+
+El procesamiento mediante listas evita las operaciones
+adicionales necesarias para apilar las bases de datos.
+
+Sin embargo, los tiempos pueden variar entre ejecuciones
+y equipos. Además, la estrategia basada en `purrr`
+utiliza operaciones de filtrado de `data.table`, por
+lo que se comparan estrategias completas y no el
+rendimiento aislado de cada paquete.
+
+# Conclusión
+
+Se logró automatizar la descarga, lectura y procesamiento
+de las cinco bases de datos de la Encuesta Suplementaria
+de Ingresos, utilizando funciones propias, expresiones
+regulares y programación funcional.
+
+Se construyeron los indicadores estadísticos solicitados
+y se comprobó que las cuatro estrategias de procesamiento
+entregan resultados numéricamente equivalentes.
+
+Las pruebas realizadas muestran que el procesamiento
+directo sobre listas constituye una alternativa
+conveniente cuando los cálculos se realizan de manera
+independiente para cada base, evitando el costo
+adicional asociado a la consolidación.
+
+# Referencias
+
+- Instituto Nacional de Estadísticas de Chile (INE).
+  Encuesta Suplementaria de Ingresos, 2018-2022.
+  <https://www.ine.gob.cl/estadisticas-por-tema/mercado-laboral/encuesta-suplementaria-de-ingresos>
+
+
+- Documentación de R y de los paquetes utilizados.
+  <https://cran.r-project.org/>
