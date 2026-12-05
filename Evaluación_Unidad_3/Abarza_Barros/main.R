@@ -16,7 +16,7 @@ urls <- c("https://www.ine.gob.cl/docs/default-source/encuesta-suplementaria-de-
 # Ejercicio 1 (item3.1) #
 nombres <- map_chr(urls, extraer_nombre)
 nombres
-# Ejercicio 3.3 #
+# Ejercicio 1.3 #
 
 ## Creamos el directorio ##
 dir.create("data", showWarnings = FALSE)
@@ -57,7 +57,6 @@ print(tabla_2_ingresos)
 ## Seleccionamos las variables necesarias para el ejercicio 4, esta función es escencial para evitar un error##
 
 lista_esi_e4 <- purrr::map(lista_esi, function(df) {
-  
   dplyr::select(df, version_esi, ocup_ref, ing_t_p)
   
 })
@@ -86,3 +85,5 @@ comparacion <- microbenchmark(
 )
 
 print(comparacion)
+
+## Las respuestas de las preguntas del item 4 estan en el README ##
