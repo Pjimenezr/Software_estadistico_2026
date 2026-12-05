@@ -36,7 +36,6 @@ descargar_archivo <- function(url, directorio ="data") {
   return(ruta)
 }
 
-
 # Ejercicio 2 (Ítem 4.1): Función generalizable de lectura
 
 leer_base_esi <- function(ruta_archivo) {
@@ -94,3 +93,68 @@ construir_tabla_ingresos <- function(lista_bases) {
   }) |> 
     dplyr::arrange(version_encuesta)
 }
+
+
+estrategia_1 <- function(lista_bases) {
+  purrr::map(lista_bases, function(df) {
+    df_ocupados <- df |>
+      dplyr::filter(ocup_ref == 1, !is.na(ing_t_p))
+    tibble::tibble(
+      version_encuesta = unique(df$version_esi),
+      media = mean(df_ocupados$ing_t_p),
+      desviacion = sd(df_ocupados$ing_t_p),
+      cv = desviacion / media * 100
+    )
+  }) |>
+    purrr::list_rbind() |>
+    dplyr::arrange(version_encuesta)
+}
+# Estrategia 2: Tablas apiladas utilizando dplyr
+
+estrategia_2 <- function(lista_bases) {
+  dplyr::bind_rows(lista_bases) |>
+    dplyr::filter(ocup_ref == 1, !is.na(ing_t_p)) |>
+    dplyr::group_by(version_esi) |>
+    dplyr::summarise(
+      media = mean(ing_t_p),
+      desviacion = sd(ing_t_p),
+      cv = desviacion / media * 100,
+      .groups = "drop"
+    ) |>
+    dplyr::rename(version_encuesta = version_esi) |>
+    dplyr::arrange(version_encuesta)
+}
+
+# Función propia basada en data.table
+
+resumen_dt <- function(df) {
+  dt <- data.table::as.data.table(df)
+  dt[ocup_ref == 1 & !is.na(ing_t_p),
+     .(
+       media = mean(ing_t_p),
+       desviacion = sd(ing_t_p),
+       cv = sd(ing_t_p) / mean(ing_t_p) * 100
+     ),
+     by = .(version_encuesta = version_esi)]
+}
+
+# Estrategia 3: Lista de tablas
+
+estrategia_3 <- function(lista_bases) {
+  resultados <- lapply(lista_bases, resumen_dt)
+  tabla <- data.table::rbindlist(resultados)
+  tabla[order(version_encuesta)]
+}
+
+# Estrategia 4: Tablas apiladas utilizando data.table
+
+estrategia_4 <- function(lista_bases) {
+  dt <- data.table::rbindlist(
+    lista_bases,
+    use.names = TRUE,
+    fill = TRUE
+  )
+  tabla <- resumen_dt(dt)
+  tabla[order(version_encuesta)]
+}
+

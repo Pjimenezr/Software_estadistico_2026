@@ -1,5 +1,8 @@
 library(stringr)
 library(purrr)
+library(dplyr)
+library(data.table)
+library(microbenchmark)
 
 ## Este codigo es para señalar de donde salieron las funciones ##
 source("functions.R")
@@ -48,3 +51,38 @@ tabla_2_ingresos         <- construir_tabla_ingresos(lista_esi)
 # Visualizar resultados en consola
 print(tabla_1_personas_hogares)
 print(tabla_2_ingresos)
+
+
+# Ejercicio 4: Comparación de eficiencia #
+## Seleccionamos las variables necesarias para el ejercicio 4, esta función es escencial para evitar un error##
+
+lista_esi_e4 <- purrr::map(lista_esi, function(df) {
+  
+  dplyr::select(df, version_esi, ocup_ref, ing_t_p)
+  
+})
+
+## Ejecutamos las cuatro estrategias ##
+
+resultado_1 <- estrategia_1(lista_esi_e4)
+resultado_2 <- estrategia_2(lista_esi_e4)
+resultado_3 <- estrategia_3(lista_esi_e4)
+resultado_4 <- estrategia_4(lista_esi_e4)
+
+## Visualizamos los resultados ##
+
+print(resultado_1)
+print(resultado_2)
+print(resultado_3)
+print(resultado_4)
+
+## Comparacion ##
+comparacion <- microbenchmark(
+  purrr_lista = estrategia_1(lista_esi_e4),
+  dplyr_apiladas = estrategia_2(lista_esi_e4),
+  dt_lista = estrategia_3(lista_esi_e4),
+  dt_apiladas = estrategia_4(lista_esi_e4),
+  times = 10
+)
+
+print(comparacion)
