@@ -1,0 +1,133 @@
+---
+title: "Evaluación Final - Encuesta Suplementaria de Ingresos 2018-2022"
+author: "Nicole Colina"
+date: "`r format(Sys.Date(), '%d-%m-%Y')`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+# Este informe se genera desde main.R (usa los objetos que main.R ya calculó)
+fmt <- function(x) format(round(x), big.mark = ".", decimal.mark = ",")
+dec <- function(x, d = 1) format(round(x, d), decimal.mark = ",", nsmall = d)
+```
+
+# Ejercicio 1: Descarga de datos
+
+Nombres de archivo extraídos de las URLs con una expresión regular y `map_chr()`:
+
+```{r}
+kable(tibble(archivo = nombres_archivos, version = str_extract(nombres_archivos, "\\d{4}")))
+```
+
+Las cinco bases se descargaron con `map2_chr()` y quedaron almacenadas en la carpeta `data/`.
+
+# Ejercicio 2: Lectura de archivos
+
+La función `leer_base()` usa `fread()`, que detecta automáticamente el separador de cada archivo, y convierte los números con coma decimal. Dimensiones de cada tabla:
+
+```{r}
+kable(tibble(version = names(lista_esi),
+             filas = map_int(lista_esi, nrow),
+             columnas = map_int(lista_esi, ncol)),
+      format.args = list(big.mark = "."))
+```
+
+# Ejercicio 3: Indicadores
+
+## Tabla 1: Personas y hogares
+
+```{r}
+kable(tabla1, col.names = c("Versión", "Personas", "Hogares"),
+      format.args = list(big.mark = "."))
+```
+
+## Tabla 2: Ingreso del trabajo principal (personas ocupadas, sin factores de expansión)
+
+```{r}
+kable(tabla2, digits = 0, format.args = list(big.mark = ".", decimal.mark = ","),
+      col.names = c("Versión", "N ocupados", "Mínimo", "Máximo", "Media", "Percentil 10", "Percentil 90"))
+```
+
+**Interpretación**
+
+```{r, results='asis'}
+primero <- tabla2[1, ]
+ultimo  <- tabla2[nrow(tabla2), ]
+variacion <- (ultimo$media / primero$media - 1) * 100
+
+cat("- La media del ingreso del trabajo principal pasó de $", fmt(primero$media),
+    " en ", primero$version, " a $", fmt(ultimo$media), " en ", ultimo$version,
+    " (una variación de ", dec(variacion), "%). Son valores nominales (no ajustados por inflación), ",
+    "por lo que la comparación entre años debe hacerse con cuidado.\n", sep = "")
+cat("- En ", ultimo$version, ", el 10% de los ocupados con menores ingresos gana menos de $",
+    fmt(ultimo$p10), " y el 10% con mayores ingresos gana más de $", fmt(ultimo$p90), ".\n", sep = "")
+cat("- El máximo ($", fmt(ultimo$maximo), ") equivale a ", dec(ultimo$maximo / ultimo$p90),
+    " veces el percentil 90, lo que muestra una distribución asimétrica hacia la derecha con ",
+    "unos pocos ingresos muy altos.\n", sep = "")
+```
+
+# Ejercicio 4: Comparación de eficiencia
+
+Resultados de media, desviación estándar y coeficiente de variación (estrategia 1, purrr):
+
+```{r}
+kable(res_purrr, digits = 2, format.args = list(big.mark = ".", decimal.mark = ","),
+      col.names = c("Versión", "Media", "Desv. estándar", "CV"))
+```
+
+Equivalencia de resultados entre las estrategias (comparadas con la 1):
+
+```{r}
+kable(tibble(estrategia = names(equivalentes), igual_a_purrr = equivalentes))
+```
+
+Tiempos de ejecución (milisegundos, 10 repeticiones por estrategia):
+
+```{r}
+kable(tabla_mb[, c("expr", "min", "median", "max")], digits = 2,
+      col.names = c("Estrategia", "Mínimo", "Mediana", "Máximo"))
+```
+
+```{r}
+med <- setNames(tabla_mb$median, as.character(tabla_mb$expr))
+comparar <- function(a, b) {
+  r <- med[[a]] / med[[b]]
+  if (r > 1) paste0(dec(r), " veces más lento") else paste0(dec(1 / r), " veces más rápido")
+}
+orden <- tabla_mb[order(tabla_mb$median), ]
+```
+
+## Preguntas
+
+**1. ¿Cuál estrategia es más eficiente y por qué?**
+
+```{r, results='asis'}
+cat("La estrategia más eficiente fue **", as.character(orden$expr[1]), "** (mediana de ",
+    dec(orden$median[1], 2), " ms) y la menos eficiente fue **",
+    as.character(orden$expr[nrow(orden)]), "** (",
+    dec(orden$median[nrow(orden)], 2), " ms), es decir, ",
+    dec(orden$median[nrow(orden)] / orden$median[1]), " veces más lenta. ",
+    "Una estrategia es más rápida cuando hace menos copias de los datos y evita pasos extra. ",
+    "Por lo general data.table es más veloz porque está programado en C y modifica las tablas ",
+    "sin copiarlas, y apilar agrega el costo de unir todas las tablas antes de calcular.", sep = "")
+```
+
+**2. ¿Existen diferencias relevantes entre dplyr y data.table?**
+
+```{r, results='asis'}
+cat("Con las tablas apiladas, dplyr fue ", comparar("dplyr_apilado", "dt_apilado"),
+    " que data.table. Con la lista de tablas, purrr + dplyr fue ", comparar("purrr", "dt_lista"),
+    " que la función basada en data.table. Los resultados son idénticos; la diferencia está solo en el ",
+    "tiempo de ejecución. dplyr destaca por una sintaxis más legible, y data.table por su velocidad ",
+    "(se nota más cuando las bases son grandes).", sep = "")
+```
+
+**3. ¿Utilizar map o apilar las tablas genera diferencias notorias en los tiempos?**
+
+```{r, results='asis'}
+cat("Con dplyr, apilar fue ", comparar("dplyr_apilado", "purrr"), " que usar map sobre la lista. ",
+    "Con data.table, apilar fue ", comparar("dt_apilado", "dt_lista"), " que usar map sobre la lista. ",
+    "Apilar obliga a unir las tablas (copiar todos los datos en una sola) antes de calcular, ",
+    "mientras que con map cada tabla se resume por separado.", sep = "")
+```

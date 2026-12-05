@@ -1,0 +1,9 @@
+# Bases de datos (no se suben a GitHub)
+data/
+
+# Archivos de R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
