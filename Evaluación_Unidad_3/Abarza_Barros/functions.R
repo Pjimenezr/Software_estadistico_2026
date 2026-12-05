@@ -52,3 +52,45 @@ leer_base_esi <- function(ruta_archivo) {
   
   return(df)
 }
+
+
+# Ejercicio 3 (Ítem 5.1): Tabla 1 - Personas y hogares
+
+construir_tabla_personas_hogares <- function(lista_bases) {
+  purrr::map_dfr(lista_bases, function(df) {
+    # Nota: Verifica en el diccionario INE el identificador de hogar exacto 
+    # (usualmente 'id_identificacion' o 'idrph')
+    col_hogar <- intersect(c("id_identificacion", "idrph", "id_hogar"), names(df))[1]
+    
+    tibble::tibble(
+      version_encuesta = unique(df$version_esi),
+      numero_personas  = nrow(df),
+      numero_hogares   = dplyr::n_distinct(df[[col_hogar]], na.rm = TRUE)
+    )
+  }) |> 
+    dplyr::arrange(version_encuesta)
+}
+
+
+
+# Ejercicio 3 (Ítem 5.2): Tabla 2 - Estadísticos de ingresos del trabajo principal
+
+construir_tabla_ingresos <- function(lista_bases) {
+  purrr::map_dfr(lista_bases, function(df) {
+    # En la ESI del INE:
+    # - 'ocup_ref' == 1 identifica a las personas ocupadas en la semana de referencia
+    # - 'ing_t_p' corresponde al ingreso del trabajo principal
+    df_ocupados <- df |> 
+      dplyr::filter(ocup_ref == 1, !is.na(ing_t_p))
+    
+    tibble::tibble(
+      version_encuesta = unique(df$version_esi),
+      minimo           = min(df_ocupados$ing_t_p, na.rm = TRUE),
+      maximo           = max(df_ocupados$ing_t_p, na.rm = TRUE),
+      media            = mean(df_ocupados$ing_t_p, na.rm = TRUE),
+      percentil_10     = quantile(df_ocupados$ing_t_p, probs = 0.10, na.rm = TRUE),
+      percentil_90     = quantile(df_ocupados$ing_t_p, probs = 0.90, na.rm = TRUE)
+    )
+  }) |> 
+    dplyr::arrange(version_encuesta)
+}

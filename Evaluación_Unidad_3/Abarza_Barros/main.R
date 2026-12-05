@@ -37,3 +37,14 @@ nombres_lista <- stringr::str_extract(basename(archivos_csv), "20\\d{2}")
 lista_esi <- archivos_csv |> 
   purrr::set_names(nombres_lista) |> 
   purrr::map(leer_base_esi)
+
+
+
+# Ejercicio 3 (Ítems 5.1 y 5.2): Construcción de indicadores
+
+tabla_1_personas_hogares <- construir_tabla_personas_hogares(lista_esi)
+tabla_2_ingresos         <- construir_tabla_ingresos(lista_esi)
+
+# Visualizar resultados en consola
+print(tabla_1_personas_hogares)
+print(tabla_2_ingresos)
